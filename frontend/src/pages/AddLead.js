@@ -1,40 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { leadAPI } from '../services/api';
-
-const PROPERTY_TYPES = ['1BHK', '2BHK', '3BHK', 'Plot', 'Villa', 'Commercial', 'Other'];
-const SOURCES = ['Facebook', 'Google', 'Referral', 'Walk-in', 'Website', 'Other'];
-const STATUSES = ['New', 'Contacted', 'Site Visit', 'Closed'];
+import { leadAPI, userAPI } from '../services/api';
+import { PROPERTY_TYPES, SOURCES, STATUSES, validate } from '../utils/leads';
 
 const INITIAL = {
   name: '', phone: '', email: '', budget: '', location: '',
-  propertyType: 'Other', source: 'Other', status: 'New', assignedAgent: '',
+  propertyType: 'Other', source: 'Other', status: 'New', assignedAgent: '', followUpDate: '',
 };
-
-function validate(data) {
-  const errors = {};
-
-  if (!data.name.trim()) errors.name = 'Name is required';
-  else if (data.name.trim().length < 2) errors.name = 'Name must be at least 2 characters';
-
-  if (!data.phone.trim()) {
-    errors.phone = 'Phone number is required';
-  } else if (!/^[+\d\s\-().]+$/.test(data.phone.trim())) {
-    errors.phone = 'Phone may only contain digits, +, spaces, hyphens, or parentheses';
-  } else {
-    const digits = data.phone.replace(/\D/g, '');
-    if (digits.length < 10) errors.phone = 'Phone number must have at least 10 digits';
-    else if (digits.length > 15) errors.phone = 'Phone number cannot exceed 15 digits';
-  }
-
-  if (!data.email.trim()) errors.email = 'Email is required';
-  else if (!/^\S+@\S+\.\S+$/.test(data.email)) errors.email = 'Valid email is required';
-
-  if (data.budget && isNaN(Number(data.budget))) errors.budget = 'Budget must be a number';
-  if (data.budget && Number(data.budget) < 0) errors.budget = 'Budget cannot be negative';
-
-  return errors;
-}
 
 export default function AddLead() {
   const navigate = useNavigate();
@@ -42,11 +14,31 @@ export default function AddLead() {
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState('');
+  const [dupWarning, setDupWarning] = useState(null); // { id, name }
+  const [agents, setAgents] = useState([]);
+
+  useEffect(() => {
+    userAPI.getDirectory()
+      .then(({ data }) => setAgents(data.data))
+      .catch(() => {}); // non-critical
+  }, []);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: '' }));
+  };
+
+  const handlePhoneBlur = async (e) => {
+    const phone = e.target.value.trim();
+    if (!phone || phone.replace(/\D/g, '').length < 10) return;
+    try {
+      const { data } = await leadAPI.getAll({ search: phone, limit: 1 });
+      const match = data.leads?.find(
+        (l) => l.phone.replace(/\D/g, '') === phone.replace(/\D/g, '')
+      );
+      setDupWarning(match ? { id: match._id, name: match.name } : null);
+    } catch { /* non-critical */ }
   };
 
   const handleSubmit = async (e) => {
@@ -59,6 +51,7 @@ export default function AddLead() {
     try {
       const payload = { ...formData };
       if (!payload.budget) delete payload.budget;
+      if (!payload.followUpDate) delete payload.followUpDate;
       const { data } = await leadAPI.create(payload);
       navigate(`/leads/${data.data._id}`);
     } catch (err) {
@@ -82,6 +75,16 @@ export default function AddLead() {
 
       {apiError && <div className="alert alert-error">⚠ {apiError}</div>}
 
+      {dupWarning && (
+        <div className="alert alert-warning">
+          ⚠ A lead with this phone already exists: <strong>{dupWarning.name}</strong>.{' '}
+          <span style={{ cursor: 'pointer', textDecoration: 'underline' }}
+            onClick={() => navigate(`/leads/${dupWarning.id}`)}>
+            View existing lead →
+          </span>
+        </div>
+      )}
+
       <div className="card">
         <div className="card-header"><h3>Lead Information</h3></div>
         <div className="card-body">
@@ -95,11 +98,11 @@ export default function AddLead() {
                 {errors.name && <span className="error-msg">{errors.name}</span>}
               </div>
 
-              {/* Phone */}
               <div className="form-group">
                 <label>Phone Number *</label>
                 <input name="phone" className={`form-control${errors.phone ? ' error' : ''}`}
-                  placeholder="e.g. +91 98765 43210" value={formData.phone} onChange={handleChange} />
+                  placeholder="e.g. +91 98765 43210" value={formData.phone}
+                  onChange={handleChange} onBlur={handlePhoneBlur} />
                 {errors.phone && <span className="error-msg">{errors.phone}</span>}
               </div>
 
@@ -153,8 +156,20 @@ export default function AddLead() {
               {/* Assigned Agent */}
               <div className="form-group">
                 <label>Assigned Agent</label>
-                <input name="assignedAgent" className="form-control"
-                  placeholder="e.g. Rahul Singh" value={formData.assignedAgent} onChange={handleChange} />
+                <select name="assignedAgent" className="form-control" value={formData.assignedAgent} onChange={handleChange}>
+                  <option value="">— Unassigned —</option>
+                  {agents.map((a) => (
+                    <option key={a._id} value={a.name}>{a.name} ({a.role})</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Follow-up Date */}
+              <div className="form-group">
+                <label>Follow-up Date</label>
+                <input name="followUpDate" type="datetime-local" className="form-control"
+                  value={formData.followUpDate} onChange={handleChange} />
+                <span className="field-hint">When to next contact this lead</span>
               </div>
             </div>
 

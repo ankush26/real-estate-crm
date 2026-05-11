@@ -1,15 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { leadAPI } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/common/StatusBadge';
+import { STATUSES, formatBudget } from '../utils/leads';
+const formatDate   = (d)   => d ? new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
 
-const STATUSES = ['New', 'Contacted', 'Site Visit', 'Closed'];
-const formatBudget = (val) => val ? `₹${Number(val).toLocaleString('en-IN')}` : '—';
-const formatDate = (d) => d ? new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+const ACTIVITY_ICONS = {
+  created:        '🌟',
+  status_changed: '🔄',
+  note_added:     '📝',
+  field_updated:  '✏️',
+};
 
 export default function LeadDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [lead, setLead] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -19,6 +26,9 @@ export default function LeadDetail() {
   const [noteAdding, setNoteAdding] = useState(false);
   const [noteError, setNoteError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  // Auto-fill author from logged-in user
+  useEffect(() => { if (user?.name) setNoteAuthor(user.name); }, [user]);
 
   const fetchLead = () => {
     setLoading(true);
@@ -110,13 +120,34 @@ export default function LeadDetail() {
             <div className="card-body">
               <dl className="detail-info-grid">
                 <div className="detail-field"><dt>Full Name</dt><dd>{lead.name}</dd></div>
-                <div className="detail-field"><dt>Phone</dt><dd>{lead.phone}</dd></div>
-                <div className="detail-field"><dt>Email</dt><dd>{lead.email}</dd></div>
+                <div className="detail-field">
+                  <dt>Phone</dt>
+                  <dd style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {lead.phone}
+                    <a
+                      href={`https://wa.me/${lead.phone.replace(/\D/g, '')}`}
+                      target="_blank" rel="noopener noreferrer"
+                      className="btn btn-secondary btn-sm"
+                      title="Open in WhatsApp"
+                      style={{ fontSize: '0.75rem', padding: '2px 8px' }}
+                    >
+                      💬 WhatsApp
+                    </a>
+                  </dd>
+                </div>
+                <div className="detail-field">
+                  <dt>Email</dt>
+                  <dd><a href={`mailto:${lead.email}`} style={{ color: 'var(--accent)' }}>{lead.email}</a></dd>
+                </div>
                 <div className="detail-field"><dt>Budget</dt><dd>{formatBudget(lead.budget)}</dd></div>
                 <div className="detail-field"><dt>Location</dt><dd>{lead.location || '—'}</dd></div>
                 <div className="detail-field"><dt>Property Type</dt><dd>{lead.propertyType || '—'}</dd></div>
                 <div className="detail-field"><dt>Lead Source</dt><dd><StatusBadge value={lead.source} /></dd></div>
                 <div className="detail-field"><dt>Assigned Agent</dt><dd>{lead.assignedAgent || '—'}</dd></div>
+                <div className="detail-field">
+                  <dt>Follow-up Date</dt>
+                  <dd>{lead.followUpDate ? formatDate(lead.followUpDate) : '—'}</dd>
+                </div>
                 <div className="detail-field"><dt>Created</dt><dd>{formatDate(lead.createdAt)}</dd></div>
                 <div className="detail-field"><dt>Last Updated</dt><dd>{formatDate(lead.updatedAt)}</dd></div>
               </dl>
@@ -126,7 +157,7 @@ export default function LeadDetail() {
           {/* Notes list */}
           <div className="card">
             <div className="card-header">
-              <h3>Notes & Activity</h3>
+              <h3>Notes</h3>
               <span className="badge badge-other">{lead.notes?.length || 0}</span>
             </div>
             <div className="card-body">
@@ -147,6 +178,32 @@ export default function LeadDetail() {
               )}
             </div>
           </div>
+
+          {/* Activity Timeline */}
+          {lead.activities?.length > 0 && (
+            <div className="card">
+              <div className="card-header">
+                <h3>Activity Timeline</h3>
+                <span className="badge badge-other">{lead.activities.length}</span>
+              </div>
+              <div className="card-body" style={{ padding: '12px 20px' }}>
+                <div className="timeline">
+                  {[...lead.activities].reverse().map((act, i) => (
+                    <div key={i} className="timeline-item">
+                      <span className="timeline-icon">{ACTIVITY_ICONS[act.action] || '📌'}</span>
+                      <div className="timeline-body">
+                        <div className="timeline-detail">{act.detail}</div>
+                        <div className="timeline-meta">
+                          <span>{act.performedBy}</span>
+                          <span>{formatDate(act.createdAt)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right: Actions */}

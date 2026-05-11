@@ -20,7 +20,7 @@ const leadSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Phone number is required'],
       trim: true,
-      maxlength: [12, 'Phone cannot exceed 20 characters'],
+      maxlength: [20, 'Phone cannot exceed 20 characters'],
     },
     email: {
       type: String,
@@ -58,6 +58,22 @@ const leadSchema = new mongoose.Schema(
       trim: true,
       maxlength: [100, 'Agent name cannot exceed 100 characters'],
     },
+    followUpDate: {
+      type: Date,
+      default: null,
+    },
+    activities: [
+      {
+        action: {
+          type: String,
+          enum: ['created', 'status_changed', 'note_added', 'field_updated'],
+          required: true,
+        },
+        detail:      { type: String, trim: true, maxlength: 500 },
+        performedBy: { type: String, default: 'System', trim: true },
+        createdAt:   { type: Date, default: Date.now },
+      },
+    ],
     notes: [noteSchema],
   },
   { timestamps: true }

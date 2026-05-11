@@ -3,19 +3,27 @@ import { useNavigate } from 'react-router-dom';
 import { leadAPI } from '../services/api';
 import StatusBadge from '../components/common/StatusBadge';
 import Pagination from '../components/common/Pagination';
+import { SOURCES, STATUSES, formatBudget } from '../utils/leads';
 
-const SOURCES = ['Facebook', 'Google', 'Referral', 'Walk-in', 'Website', 'Other'];
-const STATUSES = ['New', 'Contacted', 'Site Visit', 'Closed'];
 const SORT_OPTIONS = [
   { value: 'createdAt:desc', label: 'Newest First' },
-  { value: 'createdAt:asc', label: 'Oldest First' },
-  { value: 'budget:desc', label: 'Budget: High–Low' },
-  { value: 'budget:asc', label: 'Budget: Low–High' },
-  { value: 'name:asc', label: 'Name: A–Z' },
+  { value: 'createdAt:asc',  label: 'Oldest First' },
+  { value: 'budget:desc',   label: 'Budget: High–Low' },
+  { value: 'budget:asc',    label: 'Budget: Low–High' },
+  { value: 'name:asc',      label: 'Name: A–Z' },
+  { value: 'followUpDate:asc', label: 'Follow-up: Soonest' },
 ];
 
-const formatBudget = (val) =>
-  val ? `₹${Number(val).toLocaleString('en-IN')}` : '—';
+function FollowUpCell({ date }) {
+  if (!date) return <span className="text-muted">—</span>;
+  const d = new Date(date);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const tomorrow = new Date(today.getTime() + 86400000);
+  if (d < today)     return <span className="followup-overdue">🔴 {d.toLocaleDateString('en-IN')}</span>;
+  if (d < tomorrow)  return <span className="followup-today">🟡 Today</span>;
+  return <span className="followup-future">{d.toLocaleDateString('en-IN')}</span>;
+}
 
 export default function Leads() {
   const navigate = useNavigate();
@@ -23,7 +31,6 @@ export default function Leads() {
   const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 10, pages: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [deleteId, setDeleteId] = useState(null);
 
   const [filters, setFilters] = useState({
     search: '',
@@ -99,6 +106,24 @@ export default function Leads() {
     }
   };
 
+  const handleExport = async () => {
+    try {
+      const params = {};
+      if (filters.search) params.search = filters.search;
+      if (filters.source) params.source = filters.source;
+      if (filters.status) params.status = filters.status;
+      const response = await leadAPI.export(params);
+      const url = URL.createObjectURL(new Blob([response.data], { type: 'text/csv' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `leads-${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      alert('Export failed: ' + err.message);
+    }
+  };
+
   return (
     <div>
       <div className="page-header">
@@ -106,9 +131,14 @@ export default function Leads() {
           <div className="breadcrumb">Home / Leads</div>
           <h2>All Leads {!loading && <span className="text-muted">({pagination.total})</span>}</h2>
         </div>
-        <button className="btn btn-primary" onClick={() => navigate('/leads/new')}>
-          + Add Lead
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn btn-secondary" onClick={handleExport} title="Export current filters as CSV">
+            ⬇ Export CSV
+          </button>
+          <button className="btn btn-primary" onClick={() => navigate('/leads/new')}>
+            + Add Lead
+          </button>
+        </div>
       </div>
 
       <div className="card">
@@ -181,6 +211,7 @@ export default function Leads() {
                   <th>Property</th>
                   <th>Source</th>
                   <th>Status</th>
+                  <th>Follow-up</th>
                   <th>Date</th>
                   <th>Actions</th>
                 </tr>
@@ -203,7 +234,8 @@ export default function Leads() {
                     <td>{lead.propertyType || '—'}</td>
                     <td><StatusBadge value={lead.source} /></td>
                     <td><StatusBadge value={lead.status} /></td>
-                    <td className="text-muted">{new Date(lead.createdAt).toLocaleDateString('en-IN')}</td>
+                    <td><FollowUpCell date={lead.followUpDate} /></td>
+                    <td className="text-muted" style={{whiteSpace:'nowrap'}}>{new Date(lead.createdAt).toLocaleDateString('en-IN')}</td>
                     <td>
                       <div className="table-actions">
                         <button className="btn btn-secondary btn-sm btn-icon" title="View" onClick={() => navigate(`/leads/${lead._id}`)}>👁</button>

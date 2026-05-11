@@ -1,35 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { leadAPI } from '../services/api';
-
-const PROPERTY_TYPES = ['1BHK', '2BHK', '3BHK', 'Plot', 'Villa', 'Commercial', 'Other'];
-const SOURCES = ['Facebook', 'Google', 'Referral', 'Walk-in', 'Website', 'Other'];
-const STATUSES = ['New', 'Contacted', 'Site Visit', 'Closed'];
-
-function validate(data) {
-  const errors = {};
-
-  if (!data.name.trim()) errors.name = 'Name is required';
-  else if (data.name.trim().length < 2) errors.name = 'Name must be at least 2 characters';
-
-  if (!data.phone.trim()) {
-    errors.phone = 'Phone number is required';
-  } else if (!/^[+\d\s\-().]+$/.test(data.phone.trim())) {
-    errors.phone = 'Phone may only contain digits, +, spaces, hyphens, or parentheses';
-  } else {
-    const digits = data.phone.replace(/\D/g, '');
-    if (digits.length < 10) errors.phone = 'Phone number must have at least 10 digits';
-    else if (digits.length > 15) errors.phone = 'Phone number cannot exceed 15 digits';
-  }
-
-  if (!data.email.trim()) errors.email = 'Email is required';
-  else if (!/^\S+@\S+\.\S+$/.test(data.email)) errors.email = 'Valid email is required';
-
-  if (data.budget && isNaN(Number(data.budget))) errors.budget = 'Budget must be a number';
-  if (data.budget && Number(data.budget) < 0) errors.budget = 'Budget cannot be negative';
-
-  return errors;
-}
+import { leadAPI, userAPI } from '../services/api';
+import { PROPERTY_TYPES, SOURCES, STATUSES, validate } from '../utils/leads';
 
 export default function EditLead() {
   const { id } = useParams();
@@ -39,11 +11,22 @@ export default function EditLead() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState('');
+  const [agents, setAgents] = useState([]);
+
+  useEffect(() => {
+    userAPI.getDirectory()
+      .then(({ data }) => setAgents(data.data))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     leadAPI.getById(id)
       .then(({ data }) => {
         const l = data.data;
+        // Format followUpDate for datetime-local input (YYYY-MM-DDTHH:MM)
+        const followUpDate = l.followUpDate
+          ? new Date(l.followUpDate).toISOString().slice(0, 16)
+          : '';
         setFormData({
           name: l.name || '',
           phone: l.phone || '',
@@ -54,6 +37,7 @@ export default function EditLead() {
           source: l.source || 'Other',
           status: l.status || 'New',
           assignedAgent: l.assignedAgent || '',
+          followUpDate,
         });
       })
       .catch((err) => setApiError(err.message))
@@ -76,6 +60,7 @@ export default function EditLead() {
     try {
       const payload = { ...formData };
       if (payload.budget === '' || payload.budget === null) delete payload.budget;
+      if (!payload.followUpDate) delete payload.followUpDate;
       await leadAPI.update(id, payload);
       navigate(`/leads/${id}`);
     } catch (err) {
@@ -156,8 +141,19 @@ export default function EditLead() {
               </div>
               <div className="form-group">
                 <label>Assigned Agent</label>
-                <input name="assignedAgent" className="form-control"
-                  value={formData.assignedAgent} onChange={handleChange} />
+                <select name="assignedAgent" className="form-control" value={formData.assignedAgent} onChange={handleChange}>
+                  <option value="">— Unassigned —</option>
+                  {agents.map((a) => (
+                    <option key={a._id} value={a.name}>{a.name} ({a.role})</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label>Follow-up Date</label>
+                <input name="followUpDate" type="datetime-local" className="form-control"
+                  value={formData.followUpDate} onChange={handleChange} />
+                <span className="field-hint">When to next contact this lead</span>
               </div>
             </div>
             <div className="form-actions">

@@ -52,6 +52,13 @@ const validateLead = [
     .optional({ nullable: true })
     .trim()
     .isLength({ max: 100 }).withMessage('Agent name cannot exceed 100 characters'),
+  body('followUpDate')
+    .optional({ nullable: true })
+    .custom((value) => {
+      if (value === null || value === '') return true;
+      if (isNaN(Date.parse(value))) throw new Error('followUpDate must be a valid ISO date');
+      return true;
+    }),
   handleValidationErrors,
 ];
 
