@@ -16,24 +16,37 @@ A professional, full-stack Lead Management CRM for real estate teams, built with
 ![](screenshot/8.png)
 
 ---
-
 ## 🎯 Core Features
 
-✅ **User Authentication** — JWT-based login with role-based access control (Admin / Agent)
-✅ **Bootstrap Admin Flow** — Secure first-admin setup with one-time bootstrap endpoint
-✅ **Dashboard Analytics** — Real-time metrics: total leads, conversion rate, status distribution, source tracking, budget analysis, and follow-up scheduling
-✅ **Lead Management** — Full CRUD operations with search, regex filtering, multi-criteria sorting, and pagination
-✅ **Lead Lifecycle Tracking** — Status pipeline (New → Contacted → Site Visit → Closed) with timestamped activity log
-✅ **Notes & Activities** — Add timestamped notes with embedded activity timeline for complete lead history
-✅ **Follow-up Scheduling** — Track overdue and today's follow-ups with dedicated dashboard widgets
-✅ **Lead Export** — Export leads to CSV format for external reporting and analysis
-✅ **Admin User Management** — Create agents, reset passwords, deactivate/activate users, delete accounts
-✅ **Redis Caching** — Optimized dashboard stats caching with fallback to MongoDB
-✅ **Containerized Deployment** — Complete Docker Compose setup with MongoDB, Redis, backend, and frontend services
-✅ **Structured Logging** — Winston-based logging with HTTP request tracking and error reporting
-✅ **Rate Limiting** — Bootstrap and login endpoints protected against brute-force attacks
-✅ **Input Validation** — express-validator with comprehensive field-level validation
-✅ **Security Headers** — Helmet.js for HTTP security headers and CORS protection
+- ✅ **User Authentication** — JWT-based login with role-based access control (Admin / Agent)
+
+- ✅ **Bootstrap Admin Flow** — Secure first-admin setup with one-time bootstrap endpoint
+
+- ✅ **Dashboard Analytics** — Real-time metrics including total leads, conversion rate, status distribution, source tracking, budget analysis, and follow-up scheduling
+
+- ✅ **Lead Management** — Full CRUD operations with search, regex filtering, multi-criteria sorting, and pagination
+
+- ✅ **Lead Lifecycle Tracking** — Status pipeline (New → Contacted → Site Visit → Closed) with timestamped activity logs
+
+- ✅ **Notes & Activities** — Timestamped notes with embedded activity timeline for complete lead history
+
+- ✅ **Follow-up Scheduling** — Track overdue and today's follow-ups with dedicated dashboard widgets
+
+- ✅ **Lead Export** — Export leads to CSV format for external reporting and analysis
+
+- ✅ **Admin User Management** — Create agents, reset passwords, activate/deactivate users, and delete accounts
+
+- ✅ **Redis Caching** — Optimized dashboard stats caching with MongoDB fallback
+
+- ✅ **Containerized Deployment** — Complete Docker Compose setup with MongoDB, Redis, backend, and frontend services
+
+- ✅ **Structured Logging** — Winston-based logging with HTTP request tracking and error reporting
+
+- ✅ **Rate Limiting** — Protection against brute-force attacks on authentication endpoints
+
+- ✅ **Input Validation** — Field-level validation using express-validator
+
+- ✅ **Security Headers** — Helmet.js security headers with CORS protection
 
 ---
 
