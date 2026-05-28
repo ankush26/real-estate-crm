@@ -4,6 +4,8 @@ A professional, full-stack Lead Management CRM for real estate teams, built with
 
 ---
 
+remove this code during code review
+
 ## 📸 App Preview
 
 ![](screenshot/1.png)
